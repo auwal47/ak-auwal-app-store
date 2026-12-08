@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "AppListing": {
+      "title": "AppListing",
+      "description": "An Android application published on AK AUWAL APP STORE.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display name of the Android application."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Business",
+            "Education",
+            "Games",
+            "Productivity",
+            "Tools",
+            "Entertainment",
+            "Others"
+          ],
+          "description": "Marketplace category for the application."
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 220,
+          "description": "Concise summary shown on app cards."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000,
+          "description": "Detailed app overview shown in the app details modal."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9._\\-\\s]+$",
+          "description": "Application version string (e.g., 1.0.0)."
+        },
+        "fileSize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "APK download size label (e.g., 14.5 MB)."
+        },
+        "developer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Developer or publisher name."
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "URL or uploaded path for the app icon."
+        },
+        "apkUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Direct APK download URL or uploaded server path."
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "Up to 6 screenshot URLs for the app."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the app appears in Featured Apps."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the app is publicly visible on the store."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the owner who created the listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the listing was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the listing was last updated."
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "shortDescription",
+        "description",
+        "version",
+        "fileSize",
+        "developer",
+        "iconUrl",
+        "apkUrl",
+        "screenshots",
+        "featured",
+        "published",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectEnquiry": {
+      "title": "ProjectEnquiry",
+      "description": "A customer request for custom Android app development.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Customer full name."
+        },
+        "whatsappPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 30,
+          "pattern": "^[+0-9\\s\\-()]{7,30}$",
+          "description": "Customer WhatsApp phone number."
+        },
+        "appType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Type of Android app requested."
+        },
+        "ideaDescription": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000,
+          "description": "Detailed description of the customer's app idea."
+        },
+        "estimatedBudget": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional estimated budget provided by the customer."
+        },
+        "additionalRequirements": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional additional features or requirements."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted", "archived"],
+          "description": "Enquiry workflow status managed by the owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the enquiry was submitted."
+        }
+      },
+      "required": [
+        "fullName",
+        "whatsappPhone",
+        "appType",
+        "ideaDescription",
+        "estimatedBudget",
+        "additionalRequirements",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AppComment": {
+      "title": "AppComment",
+      "description": "A public visitor comment and rating on a published Android application.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Display name of the visitor leaving the comment."
+        },
+        "commentText": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000,
+          "description": "Visitor feedback or question about the app."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the comment was posted."
+        }
+      },
+      "required": [
+        "authorName",
+        "commentText",
+        "rating",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": {
+        "$ref": "#/entities/AppListing"
+      },
+      "description": "Published and draft Android applications managed by the store owner."
+    },
+    "/apps/{appId}/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/AppComment"
+      },
+      "description": "Public comments and ratings submitted by visitors on a published app."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": {
+        "$ref": "#/entities/ProjectEnquiry"
+      },
+      "description": "Customer project enquiries isolated for owner-only review."
+    }
+  }
+}

@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner() {
+      return isVerifiedUser() && request.auth.token.email in ['auwalhashimsaad47@gmail.com', '1auwalhashimsaad47@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCategory(category) {
+      return category in ['Business', 'Education', 'Games', 'Productivity', 'Tools', 'Entertainment', 'Others'];
+    }
+
+    function isValidScreenshotsList(shots) {
+      return shots is list &&
+        shots.size() <= 6 &&
+        (shots.size() == 0 || (shots[0] is string && shots[0].size() >= 1 && shots[0].size() <= 1000)) &&
+        (shots.size() <= 1 || (shots[1] is string && shots[1].size() >= 1 && shots[1].size() <= 1000)) &&
+        (shots.size() <= 2 || (shots[2] is string && shots[2].size() >= 1 && shots[2].size() <= 1000)) &&
+        (shots.size() <= 3 || (shots[3] is string && shots[3].size() >= 1 && shots[3].size() <= 1000)) &&
+        (shots.size() <= 4 || (shots[4] is string && shots[4].size() >= 1 && shots[4].size() <= 1000)) &&
+        (shots.size() <= 5 || (shots[5] is string && shots[5].size() >= 1 && shots[5].size() <= 1000));
+    }
+
+    function isValidAppListing(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'shortDescription', 'description',
+          'version', 'fileSize', 'developer', 'iconUrl', 'apkUrl',
+          'screenshots', 'featured', 'published', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'shortDescription', 'description',
+          'version', 'fileSize', 'developer', 'iconUrl', 'apkUrl',
+          'screenshots', 'featured', 'published', 'ownerId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.category is string && isValidCategory(data.category) &&
+        data.shortDescription is string && data.shortDescription.size() >= 5 && data.shortDescription.size() <= 220 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+        data.version is string && data.version.size() >= 1 && data.version.size() <= 40 && data.version.matches('^[a-zA-Z0-9._\\-\\s]+$') &&
+        data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 40 &&
+        data.developer is string && data.developer.size() >= 2 && data.developer.size() <= 100 &&
+        data.iconUrl is string && data.iconUrl.size() <= 1000 &&
+        data.apkUrl is string && data.apkUrl.size() >= 1 && data.apkUrl.size() <= 1000 &&
+        isValidScreenshotsList(data.screenshots) &&
+        data.featured is bool &&
+        data.published is bool &&
+        isValidId(data.ownerId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+          'fullName', 'whatsappPhone', 'appType', 'ideaDescription',
+          'estimatedBudget', 'additionalRequirements', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullName', 'whatsappPhone', 'appType', 'ideaDescription',
+          'estimatedBudget', 'additionalRequirements', 'status', 'createdAt'
+        ]) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.whatsappPhone is string && data.whatsappPhone.size() >= 7 && data.whatsappPhone.size() <= 30 && data.whatsappPhone.matches('^[+0-9\\s\\-()]{7,30}$') &&
+        data.appType is string && data.appType.size() >= 2 && data.appType.size() <= 80 &&
+        data.ideaDescription is string && data.ideaDescription.size() >= 10 && data.ideaDescription.size() <= 3000 &&
+        data.estimatedBudget is string && data.estimatedBudget.size() <= 100 &&
+        data.additionalRequirements is string && data.additionalRequirements.size() <= 2000 &&
+        data.status is string && data.status in ['new', 'contacted', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppComment(data) {
+      return data.keys().hasAll(['authorName', 'commentText', 'rating', 'createdAt']) &&
+        data.keys().hasOnly(['authorName', 'commentText', 'rating', 'createdAt']) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 60 &&
+        data.commentText is string && data.commentText.size() >= 3 && data.commentText.size() <= 1000 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection: test/connection (SDK connectivity check) ---
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: admins ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isVerifiedUser() && (request.auth.uid == adminUid || isOwner());
+      allow list: if isOwner();
+      allow create, update, delete: if isValidId(adminUid) && isOwner();
+    }
+
+    // --- Collection: apps ---
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(appId) &&
+        isAdmin() &&
+        isValidAppListing(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(appId) &&
+        isAdmin() &&
+        isValidAppListing(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'shortDescription', 'description',
+          'version', 'fileSize', 'developer', 'iconUrl', 'apkUrl',
+          'screenshots', 'featured', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(appId) && isAdmin();
+
+      // --- Subcollection: comments ---
+      match /comments/{commentId} {
+        allow get: if isValidId(appId) && isValidId(commentId) && (
+          get(/databases/$(database)/documents/apps/$(appId)).data.published == true || isAdmin()
+        );
+        allow list: if isValidId(appId) && (
+          get(/databases/$(database)/documents/apps/$(appId)).data.published == true || isAdmin()
+        );
+        allow create: if isValidId(appId) &&
+          isValidId(commentId) &&
+          isValidAppComment(incoming()) &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/apps/$(appId)).data.published == true;
+        allow update: if false;
+        allow delete: if isValidId(appId) && isValidId(commentId) && isAdmin();
+      }
+    }
+
+    // --- Collection: enquiries ---
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(enquiryId) &&
+        isValidEnquiry(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(enquiryId) &&
+        isAdmin() &&
+        isValidEnquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+  }
+}

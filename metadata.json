@@ -1,0 +1,6 @@
+{
+  "name": "AK AUWAL APP STORE",
+  "description": "Official Android app marketplace and custom mobile application studio by AK AUWAL. Discover verified Android APKs or request your own custom Android app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
