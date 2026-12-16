@@ -112,9 +112,12 @@ const GITHUB_REPO = 'ak-auwal-app-store';
 const GITHUB_RELEASE_TAG = 'app-store-assets';
 
 class GitHubApiError extends Error {
-  constructor(public status: number) {
+  public status: number;
+
+  constructor(status: number) {
     super('GitHub file storage request failed.');
     this.name = 'GitHubApiError';
+    this.status = status;
   }
 }
 
