@@ -7,3 +7,8 @@ uploads/
 *.log
 .env*
 !.env.example
+
+# Private Android signing keys and local backups
+*.jks
+*.backup
+ak-auwal-app-store/

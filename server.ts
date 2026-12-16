@@ -106,6 +106,82 @@ function formatFileSize(bytes: number): string {
   return `${gb.toFixed(2)} GB`;
 }
 
+
+const GITHUB_OWNER = 'auwal47';
+const GITHUB_REPO = 'ak-auwal-app-store';
+const GITHUB_RELEASE_TAG = 'app-store-assets';
+
+class GitHubApiError extends Error {
+  constructor(public status: number) {
+    super('GitHub file storage request failed.');
+    this.name = 'GitHubApiError';
+  }
+}
+
+async function githubRequest(url: string, options: RequestInit = {}): Promise<any> {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) throw new Error('GitHub storage is not configured on the server.');
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...options.headers,
+    },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error('GitHub API error:', response.status, data.message || 'Request failed');
+    throw new GitHubApiError(response.status);
+  }
+  return data;
+}
+
+async function getGitHubRelease(): Promise<any> {
+  const base = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`;
+  try {
+    return await githubRequest(`${base}/releases/tags/${GITHUB_RELEASE_TAG}`);
+  } catch (err) {
+    if (!(err instanceof GitHubApiError) || err.status !== 404) {
+      throw err;
+    }
+
+    return await githubRequest(`${base}/releases`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tag_name: GITHUB_RELEASE_TAG,
+        name: 'AK Auwal App Store Assets',
+        body: 'Permanent app files, icons and screenshots for AK Auwal App Store.',
+        draft: false,
+        prerelease: false,
+      }),
+    });
+  }
+}
+
+async function uploadToGitHubRelease(file: Express.Multer.File, filename: string): Promise<string> {
+  const release = await getGitHubRelease();
+  const uploadUrl = `https://uploads.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/${release.id}/assets?name=${encodeURIComponent(filename)}`;
+
+  const asset = await githubRequest(uploadUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': file.mimetype || 'application/octet-stream',
+      'Content-Length': String(file.size),
+    },
+    body: file.buffer as unknown as BodyInit,
+  });
+
+  if (!asset.browser_download_url) {
+    throw new Error('GitHub did not return a download URL.');
+  }
+  return asset.browser_download_url;
+}
+
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const APK_EXTENSIONS = new Set(['.apk']);
@@ -212,16 +288,18 @@ async function startServer() {
       }
 
       try {
-        await fs.promises.writeFile(destination, file.buffer);
+        const downloadUrl = await uploadToGitHubRelease(file, uniqueName);
         res.status(201).json({
-          url: `/uploads/${folder}/${uniqueName}`,
+          url: downloadUrl,
           filename: uniqueName,
           sizeBytes: file.size,
           formattedSize: formatFileSize(file.size),
         });
       } catch (err) {
-        console.error('Failed to save uploaded file:', err);
-        res.status(500).json({ error: 'Could not save uploaded file on server.' });
+        console.error('Failed to save uploaded file to GitHub:', err);
+        res.status(502).json({
+          error: err instanceof Error ? err.message : 'Could not save file to permanent storage.',
+        });
       }
     },
   );
@@ -229,25 +307,49 @@ async function startServer() {
   // Protected Owner Upload Cleanup Route
   app.delete('/api/upload', requireOwner, async (req: AuthenticatedRequest, res: Response) => {
     const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-    if (!url.startsWith('/uploads/')) {
-      res.status(400).json({ error: 'Only local /uploads/ files can be removed.' });
-      return;
-    }
-
-    const relative = url.slice('/uploads/'.length);
-    const targetPath = path.resolve(UPLOADS_DIR, relative);
-    if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
-      res.status(400).json({ error: 'Invalid file path.' });
-      return;
-    }
 
     try {
-      if (fs.existsSync(targetPath)) {
-        await fs.promises.unlink(targetPath);
+      if (url.startsWith('/uploads/')) {
+        const relative = url.slice('/uploads/'.length);
+        const targetPath = path.resolve(UPLOADS_DIR, relative);
+
+        if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
+          res.status(400).json({ error: 'Invalid file path.' });
+          return;
+        }
+
+        if (fs.existsSync(targetPath)) {
+          await fs.promises.unlink(targetPath);
+        }
+        res.json({ deleted: true });
+        return;
       }
+
+      const githubPrefix = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/${GITHUB_RELEASE_TAG}/`;
+
+      if (!url.startsWith(githubPrefix)) {
+        res.status(400).json({ error: 'Only this store’s uploaded files can be removed.' });
+        return;
+      }
+
+      const release = await getGitHubRelease();
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const asset = assets.find((item: any) => item.browser_download_url === url);
+
+      if (!asset) {
+        res.status(404).json({ error: 'GitHub release file was not found.' });
+        return;
+      }
+
+      await githubRequest(
+        `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/assets/${asset.id}`,
+        { method: 'DELETE' },
+      );
+
       res.json({ deleted: true });
-    } catch {
-      res.status(500).json({ error: 'Could not remove file.' });
+    } catch (err) {
+      console.error('Failed to remove uploaded file:', err);
+      res.status(502).json({ error: 'Could not remove the uploaded file.' });
     }
   });
 
