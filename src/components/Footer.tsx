@@ -64,6 +64,14 @@ export function Footer({ onOpenOwner, onNavigateSection }: FooterProps) {
                 </button>
               </li>
               <li>
+                <a
+                  href="/privacy-policy"
+                  className="hover:text-white transition-colors"
+                >
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
                 <button
                   type="button"
                   onClick={onOpenOwner}

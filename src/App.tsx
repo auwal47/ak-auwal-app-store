@@ -12,6 +12,7 @@ import { ProjectRequestSection } from './components/ProjectRequestSection';
 import { AboutSection } from './components/AboutSection';
 import { Footer } from './components/Footer';
 import { OwnerDashboard } from './components/OwnerDashboard';
+import { PrivacyPolicy } from './components/PrivacyPolicy';
 
 function StorefrontApp() {
   const [activeView, setActiveView] = useState<'store' | 'owner'>('store');
@@ -125,6 +126,14 @@ function StorefrontApp() {
 }
 
 export default function App() {
+  if (window.location.pathname.replace(/\/+$/, '') === '/privacy-policy') {
+    return (
+      <ErrorBoundary>
+        <PrivacyPolicy />
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <StorefrontApp />
